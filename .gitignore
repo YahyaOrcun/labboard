@@ -1,0 +1,51 @@
+# STM32CubeIDE derleme ciktilari
+firmware/Debug/
+firmware/Release/
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.map
+*.list
+*.launch
+.metadata/
+*.bin
+
+# ESP32 / derle.ps1 ciktilari
+esp32/test_haberlesme/derleme/
+esp32/test_haberlesme/esp32_test/build/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Karta ozel ayar ve kalibrasyon dosyalari (panel olusturur)
+osiloskop_ayar.ini
+multimetre_ayar.ini
+dedektif_ayar.json
+
+# Gizli bilgiler
+.env
+.env.*
+*secrets*
+credentials*
+*.pem
+*.key
+
+# Rapor (ogrenci numarasi icerir)
+*FinalReport*.pdf
+
+# Yazici ciktilari ve arsivler
+*.gcode
+*.zip
+
+# Isletim sistemi / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*~

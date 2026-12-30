@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jeneratör kartı – pertinaks çizimi (v2)</title>
+<style>
+:root{--bg:#f3f4f2;--card:#fff;--ink:#1d2521;--mut:#5c6862;--line:#d5dad6;--acc:#0b6b4f;--sel:#e2f1ea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #f0a020;outline-offset:1px}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+header{padding:14px 20px 0}h1{font-size:20px;margin:0 0 10px}
+.tabs:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}
+.about{padding:10px 20px 0;color:var(--mut);max-width:110ch}.about b{color:var(--ink)}
+details{margin:6px 20px 0;max-width:110ch}summary{cursor:pointer;font-weight:600}details ul{margin:6px 0 0;padding-left:20px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:16px;padding:12px 20px 20px;align-items:start}
+.board{background:var(--card);border:1px solid var(--line);border-radius:8px;position:sticky;top:8px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;border-bottom:1px solid var(--line)}.bar .sp{flex:1}
+.views{overflow:auto;max-height:calc(100vh - 150px);padding:8px}.views figure{margin:0 0 10px}.views figcaption{font-size:13px;color:var(--mut);padding:0 4px 4px}
+svg{display:block}.now{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--sel);min-height:66px}.now b{display:block}.now span{color:var(--mut);font-size:14px}
+aside{background:var(--card);border:1px solid var(--line);border-radius:8px;height:calc(100vh - 16px);position:sticky;top:8px;display:flex;flex-direction:column;min-height:420px}
+.head{padding:10px 12px;border-bottom:1px solid var(--line)}.prog{height:8px;background:#e3e7e4;border-radius:4px;overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;background:var(--acc)}
+.secs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}.secs button{padding:6px 2px;font-size:13px;line-height:1.25}.secs small{display:block;font-variant-numeric:tabular-nums}
+.go{display:flex;gap:6px;margin-top:8px}.go .ok{flex:1;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.list{overflow:auto;flex:1;padding-bottom:20px}.grp{position:sticky;top:0;background:#eceeec;padding:6px 12px;font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);cursor:pointer;z-index:1}
+.grp i{width:12px;height:12px;border-radius:50%;flex:none}.grp em{font-style:normal;font-weight:400;color:var(--mut);flex:1}
+.st{display:flex;gap:10px;padding:8px 12px;border-bottom:1px solid #eceeec;cursor:pointer}.st:hover{background:#f7f9f7}.st.sel{background:var(--sel)}
+.st input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--acc);flex:none}.st div{min-width:0;overflow-wrap:anywhere}.st small{display:block;color:var(--mut);font-size:13px}.st.ok b{color:var(--mut);text-decoration:line-through;font-weight:400}.st b{font-weight:600}
+.foot{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;font-size:13px;color:var(--mut)}.foot label{flex:1}
+.foot button.armed{background:#d1495b;border-color:#d1495b;color:#fff}
+svg .tr{stroke-linecap:round;stroke-width:4.4}svg .wi{fill:none;stroke-width:3.4;stroke-linecap:round}svg .wo{fill:none;stroke:#fff;stroke-width:6.4;stroke-linecap:round}
+svg text{font-family:"Segoe UI",system-ui,sans-serif;pointer-events:none}svg .ghost .tr{opacity:.33}svg .dim{opacity:.13}svg .tr,svg .pad,svg .wg{cursor:pointer}
+@media(max-width:1000px){main{grid-template-columns:1fr}.board,aside{position:static;height:auto}.views{max-height:70vh}.list{max-height:70vh}}
+</style></head><body>
+<header><h1>Sinyal jeneratörü pertinaks çizimi (v2 – korumalı ve dekuplajlı)</h1><div class="tabs" role="tablist" id="tabs" hidden></div></header>
+<p class="about" id="about"></p><details><summary>Başlamadan oku</summary><ul id="notes"></ul></details>
+<main><section class="board"><div class="bar" id="bar"></div><div class="now" id="now" aria-live="polite"></div><div class="views" id="views"></div></section>
+<aside><div class="head"><div id="ptxt"></div><div class="prog"><i id="pbar"></i></div><div class="secs" id="secs"></div><div class="go"><button id="prev">◀ Geri</button><button class="ok" id="next">Bitti, sıradaki ▶</button></div></div><div class="list" id="list"></div>
+<div class="foot"><label><input type="checkbox" id="hide"> Bitenleri gizle</label><button id="reset">Bu kartı sıfırla</button></div></aside></main>
+<script>
+const B=[{"id":"v2","name":"Jeneratör kartı (v2)","about":"AD9833 → C1 (10 µF) → TL074 tampon → 10 kΩ pot → 11× yükseltici → VOUT, aktif tepe dedektörü (C2 = 1 µF), 1 kΩ ADS1115 giriş koruması (R6) ve TL074 ±V 100 nF dekuplajları (C3, C4).","notes":["C2 (1 µF) tepe dedektörü tutma kondansatörüdür; paneldeki Vpp ve Vpeak değerlerinin sabit okunması için mutlaka takılmalıdır (elinde 1 µF yoksa geçici olarak 100 nF – 4,7 µF arası bir değer de çalışır).","R6 (1 kΩ) TL074 Kanal 4 çıkışı ile ADS1115 A0 arasına seri koruma sağlar; ölçümü etkilemez ama aşırı gerilim anında ADS1115 girişini korur.","C3 ve C4 (100 nF seramik) TL074 +V ve −V hatlarını bastırır. Ölçüm adımında +V↔GND veya −V↔GND arası ilk dokunuşta anlık kısa bir bip sesi normaldir, sürekli ötmemelidir.","Modülleri takmadan önce üstlerindeki yazıyı çizimdeki pin sırasıyla karşılaştır. AD9833 soldan sağa: OUT, AGND, FSYNC, SCLK, SDATA, DGND, VCC. ADS1115 soldan sağa: A3, A2, A1, A0, ALRT, ADDR, SDA, SCL, GND, VDD. Sıra tersse modülü 180° çevir; farklıysa takma.","Pin 9, D1’in çizgili ucuna gider (V_PEAK). Pin 8 ile pin 9 birbirine değmemeli. T6 teli R2’nin, T8 teli R3’ün üzerinden hafif kavisle geçer."],"W":35,"H":26,"cm":"9.4 × 7.1 cm","parts":[
+{"ref":"U1","val":"TL074","kind":"dip","pins":[["1","BUF_OUT",[17,8]],["2","BUF_OUT",[17,9]],["3","BUF_IN",[17,10]],["4","+V",[17,11]],["5","POT_ORTA",[17,12]],["6","FB",[17,13]],["7","VOUT",[17,14]],["14","ADC_BUF",[20,8]],["13","ADC_BUF",[20,9]],["12","V_HALF",[20,10]],["11","-V",[20,11]],["10","VOUT",[20,12]],["9","V_PEAK",[20,13]],["8","D1_A",[20,14]]],"body":[17,7.6,20,14.4],"tall":true,"note":"14 pin soket tak, çentik yukarı baksın"},
+{"ref":"J1","val":"Besleme","kind":"term","pins":[["1","+V",[5,3]],["2","GND",[7,3]],["3","-V",[9,3]]],"body":[4,1.6,10,4.4],"tall":true,"note":"1: +9/+12 V, 2: 0 V, 3: −9/−12 V; klemens yerine kablo da lehimleyebilirsin"},
+{"ref":"M1","val":"AD9833 modülü","kind":"mod","pins":[["OUT","AD_OUT",[23,9]],["AGND","GND",[24,9]],["FSYNC","FSYNC",[25,9]],["SCLK","SCLK",[26,9]],["SDATA","SDATA",[27,9]],["DGND","GND",[28,9]],["VCC","3V3",[29,9]]],"body":[21.6,2,30.4,9.5],"tall":true,"note":"7 pin dişi header; pin sırasını modülün yazısıyla karşılaştır"},
+{"ref":"C1","val":"10 µF","kind":"elec","pins":[["+","AD_OUT",[20,5]],["-","BUF_IN",[19,5]]],"body":[18.5,4.0,20.5,6.0],"tall":true,"note":"AC kuplaj, AD9833 OUT ile TL074 pin 3 arasında. Elektrolitikse artı bacak AD9833 tarafı; kutupsuzsa yönü fark etmez"},
+{"ref":"R1","val":"100 kΩ","kind":"res","pins":[["1","BUF_IN",[16,6]],["2","GND",[12,6]]],"body":[11.7,5.7,16.3,6.3],"tall":false,"note":"pin 3 – GND"},
+{"ref":"RV1","val":"10 kΩ pot","kind":"pot","pins":[["üst","BUF_OUT",[10,8]],["orta","POT_ORTA",[10,10]],["alt","GND",[10,12]]],"body":[2,6.4,9.4,13.6],"tall":true,"note":"uçlar kablolu pot için de kullanılabilir"},
+{"ref":"R2","val":"1 kΩ","kind":"res","pins":[["1","FB",[16,15]],["2","GND",[12,15]]],"body":[11.7,14.7,16.3,15.3],"tall":false,"note":"11× kazanç alt direnci"},
+{"ref":"R3","val":"10 kΩ","kind":"res","pins":[["1","VOUT",[16,17]],["2","FB",[12,17]]],"body":[11.7,16.7,16.3,17.3],"tall":false,"note":"11× kazanç geri besleme direnci"},
+{"ref":"J2","val":"VOUT çıkışı","kind":"term","pins":[["1","VOUT",[3,17]],["2","GND",[3,19]]],"body":[1.6,16,4.4,20],"tall":true,"note":"1: VOUT, 2: GND"},
+{"ref":"D1","val":"1N4148","kind":"dio","pins":[["A","D1_A",[22,15]],["K","V_PEAK",[26,15]]],"body":[21.7,14.7,26.3,15.3],"tall":false,"note":"çizgili uç (K) V_PEAK tarafı"},
+{"ref":"R4","val":"100 kΩ","kind":"res","pins":[["1","V_PEAK",[27,13]],["2","V_HALF",[23,13]]],"body":[22.7,12.7,27.3,13.3],"tall":false,"note":"1/2 gerilim bölücü üst direnci"},
+{"ref":"R5","val":"100 kΩ","kind":"res","pins":[["1","V_HALF",[23,11]],["2","GND",[27,11]]],"body":[22.7,10.7,27.3,11.3],"tall":false,"note":"1/2 gerilim bölücü alt direnci"},
+{"ref":"C2","val":"1 µF","kind":"cap","pins":[["1","V_PEAK",[28,15]],["2","GND",[30,15]]],"body":[27.7,14.7,30.3,15.3],"tall":false,"note":"tepe dedektörü tutma kondansatörü (film/MLCC; elektrolitikse artı bacak K28·S15 / V_PEAK)"},
+{"ref":"R6","val":"1 kΩ","kind":"res","pins":[["1","ADC_BUF",[22,18]],["2","ADS_IN",[25,18]]],"body":[21.7,17.7,25.3,18.3],"tall":false,"note":"ADS1115 A0 giriş akım sınırlama koruması"},
+{"ref":"C3","val":"100 nF","kind":"cap","pins":[["1","+V",[12,10]],["2","GND",[12,12]]],"body":[11.7,9.7,12.3,12.3],"tall":false,"note":"TL074 +V dekuplaj kondansatörü (kutupsuz seramik)"},
+{"ref":"C4","val":"100 nF","kind":"cap","pins":[["1","-V",[14,4]],["2","GND",[12,4]]],"body":[11.7,3.7,14.3,4.3],"tall":false,"note":"TL074 −V dekuplaj kondansatörü (kutupsuz seramik)"},
+{"ref":"M2","val":"ADS1115 modülü","kind":"mod","pins":[["A3","NC",[22,19]],["A2","NC",[23,19]],["A1","NC",[24,19]],["A0","ADS_IN",[25,19]],["ALRT","NC",[26,19]],["ADDR","GND",[27,19]],["SDA","SDA",[28,19]],["SCL","SCL",[29,19]],["GND","GND",[30,19]],["VDD","3V3",[31,19]]],"body":[21.2,18.5,31.8,25.4],"tall":true,"note":"10 pin dişi header; pin sırasını modülün yazısıyla karşılaştır"},
+{"ref":"X1","val":"Nucleo","kind":"hdr","pins":[["1","3V3",[34,8]],["2","GND",[34,9]],["3","SDATA",[34,10]],["4","SCLK",[34,11]],["5","FSYNC",[34,12]],["6","SDA",[34,13]],["7","SCL",[34,14]],["8","GND",[34,15]]],"body":[33.55,7.55,34.45,15.45],"tall":true,"note":"1: 3V3, 2: GND, 3: D11, 4: D13, 5: A2, 6: D14, 7: D15, 8: GND"}
+],"traces":[
+["+V",[6,3],[5,3]],["+V",[6,4],[6,3]],["+V",[7,4],[6,4]],["+V",[7,5],[7,4]],["+V",[7,6],[7,5]],["+V",[7,7],[7,6]],["+V",[7,8],[7,7]],["+V",[8,8],[7,8]],["+V",[9,8],[8,8]],["+V",[9,9],[9,8]],["+V",[10,9],[9,9]],["+V",[11,9],[10,9]],["+V",[12,9],[11,9]],["+V",[12,10],[12,9]],["+V",[13,10],[12,10]],["+V",[14,10],[13,10]],["+V",[15,10],[14,10]],["+V",[16,10],[15,10]],["+V",[16,11],[16,10]],["+V",[17,11],[16,11]],
+["POT_ORTA",[10,11],[10,10]],["POT_ORTA",[11,11],[10,11]],["POT_ORTA",[12,11],[11,11]],["POT_ORTA",[13,11],[12,11]],["POT_ORTA",[13,12],[13,11]],["POT_ORTA",[14,12],[13,12]],["POT_ORTA",[15,12],[14,12]],["POT_ORTA",[16,12],[15,12]],["POT_ORTA",[17,12],[16,12]],
+["-V",[10,3],[9,3]],["-V",[11,3],[10,3]],["-V",[12,3],[11,3]],["-V",[13,3],[12,3]],["-V",[13,4],[13,3]],["-V",[14,4],[13,4]],["-V",[13,5],[13,4]],["-V",[13,6],[13,5]],["-V",[13,7],[13,6]],["-V",[19,8],[19,7]],["-V",[19,9],[19,8]],["-V",[19,10],[19,9]],["-V",[19,11],[19,10]],["-V",[20,11],[19,11]],
+["D1_A",[21,15],[22,15]],["D1_A",[20,15],[21,15]],["D1_A",[20,14],[20,15]],
+["AD_OUT",[21,5],[20,5]],["AD_OUT",[22,5],[21,5]],["AD_OUT",[22,6],[22,5]],["AD_OUT",[22,7],[22,6]],["AD_OUT",[22,8],[22,7]],["AD_OUT",[23,8],[22,8]],["AD_OUT",[23,9],[23,8]],
+["FSYNC",[33,12],[34,12]],["FSYNC",[25,11],[25,12]],["FSYNC",[25,10],[25,11]],["FSYNC",[25,9],[25,10]],
+["SCLK",[33,11],[34,11]],["SCLK",[32,11],[33,11]],["SCLK",[31,11],[32,11]],["SCLK",[30,11],[31,11]],["SCLK",[29,11],[30,11]],["SCLK",[29,12],[29,11]],["SCLK",[28,12],[29,12]],["SCLK",[27,12],[28,12]],["SCLK",[26,12],[27,12]],["SCLK",[26,11],[26,12]],["SCLK",[26,10],[26,11]],["SCLK",[26,9],[26,10]],
+["SDATA",[33,10],[34,10]],["SDATA",[27,9],[27,10]],
+["SDA",[33,13],[34,13]],["SDA",[32,13],[33,13]],["SDA",[31,13],[32,13]],["SDA",[31,14],[31,13]],["SDA",[31,15],[31,14]],["SDA",[31,16],[31,15]],["SDA",[30,16],[31,16]],["SDA",[30,17],[30,16]],["SDA",[29,17],[30,17]],["SDA",[28,17],[29,17]],["SDA",[28,18],[28,17]],["SDA",[28,19],[28,18]],
+["SCL",[33,14],[34,14]],["SCL",[32,14],[33,14]],["SCL",[32,15],[32,14]],["SCL",[32,16],[32,15]],["SCL",[32,17],[32,16]],["SCL",[32,18],[32,17]],["SCL",[31,18],[32,18]],["SCL",[30,18],[31,18]],["SCL",[29,18],[30,18]],["SCL",[29,19],[29,18]],
+["BUF_OUT",[17,8],[17,9]],["BUF_OUT",[11,8],[10,8]],["BUF_OUT",[12,8],[11,8]],["BUF_OUT",[13,8],[12,8]],["BUF_OUT",[14,8],[13,8]],["BUF_OUT",[15,8],[14,8]],["BUF_OUT",[16,8],[15,8]],["BUF_OUT",[17,8],[16,8]],
+["BUF_IN",[19,6],[19,5]],["BUF_IN",[18,6],[19,6]],["BUF_IN",[18,7],[18,6]],["BUF_IN",[18,8],[18,7]],["BUF_IN",[18,9],[18,8]],["BUF_IN",[18,10],[18,9]],["BUF_IN",[17,10],[18,10]],["BUF_IN",[17,6],[16,6]],["BUF_IN",[18,6],[17,6]],
+["FB",[16,14],[16,15]],["FB",[16,13],[16,14]],["FB",[17,13],[16,13]],["FB",[13,17],[12,17]],["FB",[13,16],[13,17]],["FB",[13,15],[13,16]],["FB",[14,15],[13,15]],["FB",[15,15],[14,15]],["FB",[16,15],[15,15]],
+["ADC_BUF",[20,8],[20,9]],["ADC_BUF",[21,18],[22,18]],["ADC_BUF",[20,9],[21,9]],
+["ADS_IN",[25,18],[25,19]],
+["V_HALF",[22,11],[23,11]],["V_HALF",[21,11],[22,11]],["V_HALF",[21,10],[21,11]],["V_HALF",[20,10],[21,10]],["V_HALF",[23,12],[23,13]],["V_HALF",[23,11],[23,12]],
+["3V3",[33,8],[34,8]],["3V3",[32,8],[33,8]],["3V3",[31,8],[32,8]],["3V3",[30,8],[31,8]],["3V3",[29,8],[30,8]],["3V3",[29,9],[29,8]],["3V3",[32,19],[31,19]],
+["VOUT",[16,16],[16,17]],["VOUT",[17,16],[16,16]],["VOUT",[17,15],[17,16]],["VOUT",[17,14],[17,15]],["VOUT",[19,12],[20,12]],["VOUT",[18,12],[19,12]],["VOUT",[18,13],[18,12]],["VOUT",[18,14],[18,13]],["VOUT",[17,14],[18,14]],["VOUT",[3,16],[3,17]],["VOUT",[3,15],[3,16]],
+["V_PEAK",[25,15],[26,15]],["V_PEAK",[24,15],[25,15]],["V_PEAK",[23,15],[24,15]],["V_PEAK",[23,14],[23,15]],["V_PEAK",[22,14],[23,14]],["V_PEAK",[22,13],[22,14]],["V_PEAK",[21,13],[22,13]],["V_PEAK",[20,13],[21,13]],["V_PEAK",[27,15],[28,15]],["V_PEAK",[26,15],[27,15]],["V_PEAK",[27,14],[27,13]],["V_PEAK",[27,15],[27,14]],
+["GND",[12,5],[12,6]],["GND",[12,4],[12,5]],["GND",[11,4],[12,4]],["GND",[10,4],[11,4]],["GND",[9,4],[10,4]],["GND",[8,4],[9,4]],["GND",[8,3],[8,4]],["GND",[7,3],[8,3]],["GND",[11,12],[10,12]],["GND",[12,14],[12,15]],["GND",[12,13],[12,14]],["GND",[12,12],[12,13]],["GND",[11,12],[12,12]],["GND",[4,19],[3,19]],["GND",[5,19],[4,19]],["GND",[6,19],[5,19]],["GND",[6,18],[6,19]],["GND",[7,18],[6,18]],["GND",[8,18],[7,18]],["GND",[8,17],[8,18]],["GND",[9,17],[8,17]],["GND",[10,17],[9,17]],["GND",[11,17],[10,17]],["GND",[11,16],[11,17]],["GND",[11,15],[11,16]],["GND",[12,15],[11,15]],["GND",[27,18],[27,19]],["GND",[27,17],[27,18]],["GND",[30,20],[30,19]],["GND",[29,20],[30,20]],["GND",[28,20],[29,20]],["GND",[27,20],[28,20]],["GND",[27,19],[27,20]],["GND",[29,15],[30,15]],["GND",[29,16],[29,15]],["GND",[28,16],[29,16]],["GND",[27,16],[28,16]],["GND",[27,17],[27,16]],["GND",[34,16],[34,15]],["GND",[34,17],[34,16]],["GND",[34,18],[34,17]],["GND",[33,18],[34,18]],["GND",[33,19],[33,18]],["GND",[33,20],[33,19]],["GND",[32,20],[33,20]],["GND",[31,20],[32,20]],["GND",[30,20],[31,20]],["GND",[35,9],[34,9]],["GND",[35,10],[35,9]],["GND",[35,11],[35,10]],["GND",[35,12],[35,11]],["GND",[35,13],[35,12]],["GND",[35,14],[35,13]],["GND",[35,15],[35,14]],["GND",[34,15],[35,15]],["GND",[28,10],[28,9]],["GND",[29,10],[28,10]],["GND",[30,10],[29,10]],["GND",[30,9],[30,10]],["GND",[31,9],[30,9]],["GND",[32,9],[31,9]],["GND",[33,9],[32,9]],["GND",[34,9],[33,9]],["GND",[28,11],[27,11]],["GND",[28,10],[28,11]],["GND",[24,8],[24,9]],["GND",[25,8],[24,8]],["GND",[26,8],[25,8]],["GND",[27,8],[26,8]],["GND",[28,8],[27,8]],["GND",[28,9],[28,8]]
+],"wires":[
+{"t":"T1","n":"-V","a":[13,7],"b":[19,7],"mm":23},
+{"t":"T2","n":"FSYNC","a":[25,12],"b":[33,12],"mm":28},
+{"t":"T3","n":"SDATA","a":[27,10],"b":[33,10],"mm":23},
+{"t":"T4","n":"ADC_BUF","a":[21,9],"b":[21,18],"mm":31},
+{"t":"T5","n":"3V3","a":[32,8],"b":[32,19],"mm":36},
+{"t":"T6","n":"VOUT","a":[3,15],"b":[17,15],"mm":44},
+{"t":"T7","n":"GND","a":[11,4],"b":[11,12],"mm":28},
+{"t":"T8","n":"GND","a":[11,17],"b":[27,17],"mm":49}
+],"col":{"GND":"#1f1f1f","+V":"#d62828","-V":"#1d4ed8","3V3":"#8b2fc9","BUF_OUT":"#0f9d58","BUF_IN":"#00838f","POT_ORTA":"#c2185b","FB":"#6d4c41","VOUT":"#e65100","ADC_BUF":"#ad1457","ADS_IN":"#00acc1","V_HALF":"#00695c","V_PEAK":"#5e35b1","D1_A":"#558b2f","AD_OUT":"#0277bd","FSYNC":"#b8500b","SCLK":"#7b1fa2","SDATA":"#2e7d32","SDA":"#9e9d24","SCL":"#455a64"},
+"desc":{"GND":"","+V":"","-V":"","3V3":"","BUF_OUT":"tampon çıkışı → pot","BUF_IN":"C1 sonrası, tampon girişi","POT_ORTA":"pot orta ucu → 11 kat girişi","FB":"11 kat geri besleme","VOUT":"ana çıkış (TL074 pin 7)","ADC_BUF":"ADC tampon çıkışı → R6","ADS_IN":"R6 sonrası → ADS1115 A0 (1 kΩ korumalı)","V_HALF":"tepe / 2","V_PEAK":"tepe gerilimi","D1_A":"tepe dedektörü çıkışı → D1","AD_OUT":"AD9833 çıkışı","FSYNC":"Nucleo A2","SCLK":"Nucleo D13","SDATA":"Nucleo D11","SDA":"Nucleo D14","SCL":"Nucleo D15"},
+"lbl":{"GND":"GND","+V":"+V (+9/+12 V)","-V":"−V (−9/−12 V)","3V3":"3V3 (3,3 V)","BUF_OUT":"BUF_OUT","BUF_IN":"BUF_IN","POT_ORTA":"POT_ORTA","FB":"FB","VOUT":"VOUT","ADC_BUF":"ADC_BUF","ADS_IN":"ADS_IN","V_HALF":"V_HALF","V_PEAK":"V_PEAK","D1_A":"D1_A","AD_OUT":"AD_OUT","FSYNC":"FSYNC","SCLK":"SCLK","SDATA":"SDATA","SDA":"SDA","SCL":"SCL"},
+"steps":[
+{"s":"p","id":"p:R1","ref":"R1","t":"R1 – 100 kΩ","d":"Direnç · 1: K16·S6, 2: K12·S6. Pin 3 – GND"},
+{"s":"p","id":"p:R2","ref":"R2","t":"R2 – 1 kΩ","d":"Direnç · 1: K16·S15, 2: K12·S15"},
+{"s":"p","id":"p:R3","ref":"R3","t":"R3 – 10 kΩ","d":"Direnç · 1: K16·S17, 2: K12·S17"},
+{"s":"p","id":"p:R4","ref":"R4","t":"R4 – 100 kΩ","d":"Direnç · 1: K27·S13, 2: K23·S13"},
+{"s":"p","id":"p:R5","ref":"R5","t":"R5 – 100 kΩ","d":"Direnç · 1: K23·S11, 2: K27·S11"},
+{"s":"p","id":"p:R6","ref":"R6","t":"R6 – 1 kΩ (Koruma)","d":"Direnç · 1: K22·S18, 2: K25·S18. ADS1115 A0 seri akım sınırlama direnci"},
+{"s":"p","id":"p:D1","ref":"D1","t":"D1 – 1N4148","d":"Diyot · A: K22·S15, K: K26·S15. Çizgili uç (K) V_PEAK tarafı"},
+{"s":"p","id":"p:C2","ref":"C2","t":"C2 – 1 µF (Tepe tutma)","d":"Kondansatör · 1: K28·S15, 2: K30·S15. Film/MLCC (kutupsuz) veya elektrolitik (artı bacak K28·S15 / V_PEAK)"},
+{"s":"p","id":"p:C3","ref":"C3","t":"C3 – 100 nF (+V dekuplaj)","d":"Seramik kondansatör · 1: K12·S10 (+V), 2: K12·S12 (GND). Kutupsuz"},
+{"s":"p","id":"p:C4","ref":"C4","t":"C4 – 100 nF (−V dekuplaj)","d":"Seramik kondansatör · 1: K14·S4 (−V), 2: K12·S4 (GND). Kutupsuz"},
+{"s":"p","id":"p:U1","ref":"U1","t":"U1 – TL074","d":"Soket · 1: K17·S8, 2: K17·S9, 3: K17·S10, 4: K17·S11, 5: K17·S12, 6: K17·S13, 7: K17·S14, 14: K20·S8, 13: K20·S9, 12: K20·S10, 11: K20·S11, 10: K20·S12, 9: K20·S13, 8: K20·S14. 14 pin soket tak, çentik yukarı baksın"},
+{"s":"p","id":"p:X1","ref":"X1","t":"X1 – Nucleo","d":"Header · 1: K34·S8, 2: K34·S9, 3: K34·S10, 4: K34·S11, 5: K34·S12, 6: K34·S13, 7: K34·S14, 8: K34·S15. 1: 3V3, 2: GND, 3: D11, 4: D13, 5: A2, 6: D14, 7: D15, 8: GND"},
+{"s":"p","id":"p:M1","ref":"M1","t":"M1 – AD9833 modülü","d":"Dişi header · OUT: K23·S9, AGND: K24·S9, FSYNC: K25·S9, SCLK: K26·S9, SDATA: K27·S9, DGND: K28·S9, VCC: K29·S9. 7 pin dişi header; pin sırasını modülün yazısıyla karşılaştır"},
+{"s":"p","id":"p:M2","ref":"M2","t":"M2 – ADS1115 modülü","d":"Dişi header · A3: K22·S19, A2: K23·S19, A1: K24·S19, A0: K25·S19, ALRT: K26·S19, ADDR: K27·S19, SDA: K28·S19, SCL: K29·S19, GND: K30·S19, VDD: K31·S19. 10 pin dişi header; pin sırasını modülün yazısıyla karşılaştır"},
+{"s":"p","id":"p:J1","ref":"J1","t":"J1 – Besleme","d":"Klemens · 1: K5·S3, 2: K7·S3, 3: K9·S3. 1: +9/+12 V, 2: 0 V, 3: −9/−12 V; klemens yerine kablo da lehimleyebilirsin"},
+{"s":"p","id":"p:J2","ref":"J2","t":"J2 – VOUT çıkışı","d":"Klemens · 1: K3·S17, 2: K3·S19. 1: VOUT, 2: GND"},
+{"s":"p","id":"p:C1","ref":"C1","t":"C1 – 10 µF","d":"Elektrolitik · +: K20·S5, -: K19·S5. AC kuplaj, AD9833 OUT ile TL074 pin 3 arasında. Elektrolitikse artı bacak AD9833 tarafı; kutupsuzsa yönü fark etmez"},
+{"s":"p","id":"p:RV1","ref":"RV1","t":"RV1 – 10 kΩ pot","d":"Potansiyometre · üst: K10·S8, orta: K10·S10, alt: K10·S12. Uçlar kablolu pot için de kullanılabilir"},
+{"s":"n","id":"n:GND:K3·S19K11·S1711","net":"GND","path":[[3,19],[4,19],[5,19],[6,19],[6,18],[7,18],[8,18],[8,17],[9,17],[10,17],[11,17]],"t":"J2.2 → T8 ucu","d":"K3·S19 → K6·S19 → K6·S18 → K8·S18 → K8·S17 → K11·S17 · 11 delik"},
+{"s":"n","id":"n:GND:K7·S3K11·S46","net":"GND","path":[[7,3],[8,3],[8,4],[9,4],[10,4],[11,4]],"t":"J1.2 → T7 ucu","d":"K7·S3 → K8·S3 → K8·S4 → K11·S4 · 6 delik"},
+{"s":"n","id":"n:GND:K10·S12K11·S122","net":"GND","path":[[10,12],[11,12]],"t":"RV1.alt → T7 ucu","d":"K10·S12 → K11·S12 · 2 delik"},
+{"s":"n","id":"n:GND:K11·S4K12·S64","net":"GND","path":[[11,4],[12,4],[12,5],[12,6]],"t":"T7 ucu → C4.2 → R1.2","d":"K11·S4 → K12·S4 (C4.2) → K12·S6 · 4 delik"},
+{"s":"n","id":"n:GND:K11·S12K12·S155","net":"GND","path":[[11,12],[12,12],[12,13],[12,14],[12,15]],"t":"T7 ucu → C3.2 → R2.2","d":"K11·S12 → K12·S12 (C3.2) → K12·S15 · 5 delik"},
+{"s":"n","id":"n:GND:K11·S17K12·S154","net":"GND","path":[[11,17],[11,16],[11,15],[12,15]],"t":"T8 ucu → R2.2","d":"K11·S17 → K11·S15 → K12·S15 · 4 delik"},
+{"s":"n","id":"n:GND:K24·S9K28·S97","net":"GND","path":[[24,9],[24,8],[25,8],[26,8],[27,8],[28,8],[28,9]],"t":"M1.AGND → M1.DGND","d":"K24·S9 → K24·S8 → K28·S8 → K28·S9 · 7 delik"},
+{"s":"n","id":"n:GND:K27·S11K28·S103","net":"GND","path":[[27,11],[28,11],[28,10]],"t":"R5.2 → kavşak","d":"K27·S11 → K28·S11 → K28·S10 · 3 delik"},
+{"s":"n","id":"n:GND:K27·S17K30·S156","net":"GND","path":[[27,17],[27,16],[28,16],[29,16],[29,15],[30,15]],"t":"T8 ucu → C2.2","d":"K27·S17 → K27·S16 → K29·S16 → K29·S15 → K30·S15 · 6 delik"},
+{"s":"n","id":"n:GND:K27·S17K27·S193","net":"GND","path":[[27,17],[27,18],[27,19]],"t":"T8 ucu → M2.ADDR","d":"K27·S17 → K27·S19 · 3 delik"},
+{"s":"n","id":"n:GND:K27·S19K30·S205","net":"GND","path":[[27,19],[27,20],[28,20],[29,20],[30,20]],"t":"M2.ADDR → kavşak","d":"K27·S19 → K27·S20 → K30·S20 · 5 delik"},
+{"s":"n","id":"n:GND:K28·S9K28·S102","net":"GND","path":[[28,9],[28,10]],"t":"M1.DGND → kavşak","d":"K28·S9 → K28·S10 · 2 delik"},
+{"s":"n","id":"n:GND:K28·S10K34·S98","net":"GND","path":[[28,10],[29,10],[30,10],[30,9],[31,9],[32,9],[33,9],[34,9]],"t":"kavşak → X1.2","d":"K28·S10 → K30·S10 → K30·S9 → K34·S9 · 8 delik"},
+{"s":"n","id":"n:GND:K30·S19K30·S202","net":"GND","path":[[30,19],[30,20]],"t":"M2.GND → kavşak","d":"K30·S19 → K30·S20 · 2 delik"},
+{"s":"n","id":"n:GND:K30·S20K34·S1510","net":"GND","path":[[30,20],[31,20],[32,20],[33,20],[33,19],[33,18],[34,18],[34,17],[34,16],[34,15]],"t":"kavşak → X1.8","d":"K30·S20 → K33·S20 → K33·S18 → K34·S18 → K34·S15 · 10 delik"},
+{"s":"n","id":"n:GND:K34·S9K34·S159","net":"GND","path":[[34,9],[35,9],[35,10],[35,11],[35,12],[35,13],[35,14],[35,15],[34,15]],"t":"X1.2 → X1.8","d":"K34·S9 → K35·S9 → K35·S15 → K34·S15 · 9 delik"},
+{"s":"n","id":"w:K11·S4K11·S12","net":"GND","wire":"T7","t":"Köprü teli T7","d":"K11·S4 → K11·S12 · üstten izoleli tel, yaklaşık 28 mm kes"},
+{"s":"n","id":"w:K11·S17K27·S17","net":"GND","wire":"T8","t":"Köprü teli T8","d":"K11·S17 → K27·S17 · üstten izoleli tel, yaklaşık 49 mm kes"},
+{"s":"n","id":"n:+V:K5·S3K12·S1015","net":"+V","path":[[5,3],[6,3],[6,4],[7,4],[7,5],[7,6],[7,7],[7,8],[8,8],[9,8],[9,9],[10,9],[11,9],[12,9],[12,10]],"t":"J1.1 → C3.1","d":"K5·S3 → K6·S3 → K6·S4 → K7·S4 → K7·S8 → K9·S8 → K9·S9 → K12·S9 → K12·S10 · 15 delik"},
+{"s":"n","id":"n:+V:K12·S10K17·S117","net":"+V","path":[[12,10],[13,10],[14,10],[15,10],[16,10],[16,11],[17,11]],"t":"C3.1 → U1.4","d":"K12·S10 → K16·S10 → K16·S11 → K17·S11 · 7 delik"},
+{"s":"n","id":"n:-V:K9·S3K13·S79","net":"-V","path":[[9,3],[10,3],[11,3],[12,3],[13,3],[13,4],[13,5],[13,6],[13,7]],"t":"J1.3 → T1 ucu","d":"K9·S3 → K13·S3 → K13·S7 · 9 delik"},
+{"s":"n","id":"n:-V:K13·S4K14·S42","net":"-V","path":[[13,4],[14,4]],"t":"kavşak → C4.1","d":"K13·S4 → K14·S4 · 2 delik (C4 negatif dekuplaj bağlantısı)"},
+{"s":"n","id":"n:-V:K19·S7K20·S116","net":"-V","path":[[19,7],[19,8],[19,9],[19,10],[19,11],[20,11]],"t":"T1 ucu → U1.11","d":"K19·S7 → K19·S11 → K20·S11 · 6 delik"},
+{"s":"n","id":"w:K13·S7K19·S7","net":"-V","wire":"T1","t":"Köprü teli T1","d":"K13·S7 → K19·S7 · üstten izoleli tel, yaklaşık 23 mm kes"},
+{"s":"n","id":"n:3V3:K29·S9K32·S85","net":"3V3","path":[[29,9],[29,8],[30,8],[31,8],[32,8]],"t":"M1.VCC → T5 ucu","d":"K29·S9 → K29·S8 → K32·S8 · 5 delik"},
+{"s":"n","id":"n:3V3:K31·S19K32·S192","net":"3V3","path":[[31,19],[32,19]],"t":"M2.VDD → T5 ucu","d":"K31·S19 → K32·S19 · 2 delik"},
+{"s":"n","id":"n:3V3:K32·S8K34·S83","net":"3V3","path":[[32,8],[33,8],[34,8]],"t":"T5 ucu → X1.1","d":"K32·S8 → K34·S8 · 3 delik"},
+{"s":"n","id":"w:K32·S8K32·S19","net":"3V3","wire":"T5","t":"Köprü teli T5","d":"K32·S8 → K32·S19 · üstten izoleli tel, yaklaşık 36 mm kes"},
+{"s":"n","id":"n:BUF_OUT:K10·S8K17·S88","net":"BUF_OUT","path":[[10,8],[11,8],[12,8],[13,8],[14,8],[15,8],[16,8],[17,8]],"t":"RV1.üst → U1.1","d":"K10·S8 → K17·S8 · 8 delik"},
+{"s":"n","id":"n:BUF_OUT:K17·S8K17·S92","net":"BUF_OUT","path":[[17,8],[17,9]],"t":"U1.1 → U1.2","d":"K17·S8 → K17·S9 · 2 delik"},
+{"s":"n","id":"n:BUF_IN:K16·S6K18·S63","net":"BUF_IN","path":[[16,6],[17,6],[18,6]],"t":"R1.1 → kavşak","d":"K16·S6 → K18·S6 · 3 delik"},
+{"s":"n","id":"n:BUF_IN:K17·S10K18·S66","net":"BUF_IN","path":[[17,10],[18,10],[18,9],[18,8],[18,7],[18,6]],"t":"U1.3 → kavşak","d":"K17·S10 → K18·S10 → K18·S6 · 6 delik"},
+{"s":"n","id":"n:BUF_IN:K18·S6K19·S53","net":"BUF_IN","path":[[18,6],[19,6],[19,5]],"t":"kavşak → C1.-","d":"K18·S6 → K19·S6 → K19·S5 · 3 delik"},
+{"s":"n","id":"n:POT_ORTA:K10·S10K17·S1210","net":"POT_ORTA","path":[[10,10],[10,11],[11,11],[12,11],[13,11],[13,12],[14,12],[15,12],[16,12],[17,12]],"t":"RV1.orta → U1.5","d":"K10·S10 → K10·S11 → K13·S11 → K13·S12 → K17·S12 · 10 delik"},
+{"s":"n","id":"n:FB:K12·S17K16·S157","net":"FB","path":[[12,17],[13,17],[13,16],[13,15],[14,15],[15,15],[16,15]],"t":"R3.2 → R2.1","d":"K12·S17 → K13·S17 → K13·S15 → K16·S15 · 7 delik"},
+{"s":"n","id":"n:FB:K16·S15K17·S134","net":"FB","path":[[16,15],[16,14],[16,13],[17,13]],"t":"R2.1 → U1.6","d":"K16·S15 → K16·S13 → K17·S13 · 4 delik"},
+{"s":"n","id":"n:VOUT:K3·S15K3·S173","net":"VOUT","path":[[3,15],[3,16],[3,17]],"t":"T6 ucu → J2.1","d":"K3·S15 → K3·S17 · 3 delik"},
+{"s":"n","id":"n:VOUT:K16·S17K17·S154","net":"VOUT","path":[[16,17],[16,16],[17,16],[17,15]],"t":"R3.1 → T6 ucu","d":"K16·S17 → K16·S16 → K17·S16 → K17·S15 · 4 delik"},
+{"s":"n","id":"n:VOUT:K17·S14K17·S152","net":"VOUT","path":[[17,14],[17,15]],"t":"U1.7 → T6 ucu","d":"K17·S14 → K17·S15 · 2 delik"},
+{"s":"n","id":"n:VOUT:K17·S14K20·S126","net":"VOUT","path":[[17,14],[18,14],[18,13],[18,12],[19,12],[20,12]],"t":"U1.7 → U1.10","d":"K17·S14 → K18·S14 → K18·S12 → K20·S12 · 6 delik"},
+{"s":"n","id":"w:K3·S15K17·S15","net":"VOUT","wire":"T6","t":"Köprü teli T6","d":"K3·S15 → K17·S15 · üstten izoleli tel, yaklaşık 44 mm kes"},
+{"s":"n","id":"n:ADC_BUF:K20·S8K20·S92","net":"ADC_BUF","path":[[20,8],[20,9]],"t":"U1.14 → U1.13","d":"K20·S8 → K20·S9 · 2 delik"},
+{"s":"n","id":"n:ADC_BUF:K20·S9K21·S92","net":"ADC_BUF","path":[[20,9],[21,9]],"t":"U1.13 → T4 ucu","d":"K20·S9 → K21·S9 · 2 delik"},
+{"s":"n","id":"n:ADC_BUF:K21·S18K22·S182","net":"ADC_BUF","path":[[21,18],[22,18]],"t":"T4 ucu → R6.1","d":"K21·S18 → K22·S18 · 2 delik"},
+{"s":"n","id":"w:K21·S9K21·S18","net":"ADC_BUF","wire":"T4","t":"Köprü teli T4","d":"K21·S9 → K21·S18 · üstten izoleli tel, yaklaşık 31 mm kes"},
+{"s":"n","id":"n:ADS_IN:K25·S18K25·S192","net":"ADS_IN","path":[[25,18],[25,19]],"t":"R6.2 → M2.A0","d":"K25·S18 → K25·S19 · 2 delik (1 kΩ koruma sonrası ADS1115 A0)"},
+{"s":"n","id":"n:V_HALF:K20·S10K23·S115","net":"V_HALF","path":[[20,10],[21,10],[21,11],[22,11],[23,11]],"t":"U1.12 → R5.1","d":"K20·S10 → K21·S10 → K21·S11 → K23·S11 · 5 delik"},
+{"s":"n","id":"n:V_HALF:K23·S11K23·S133","net":"V_HALF","path":[[23,11],[23,12],[23,13]],"t":"R5.1 → R4.2","d":"K23·S11 → K23·S13 · 3 delik"},
+{"s":"n","id":"n:V_PEAK:K20·S13K26·S159","net":"V_PEAK","path":[[20,13],[21,13],[22,13],[22,14],[23,14],[23,15],[24,15],[25,15],[26,15]],"t":"U1.9 → D1.K","d":"K20·S13 → K22·S13 → K22·S14 → K23·S14 → K23·S15 → K26·S15 · 9 delik"},
+{"s":"n","id":"n:V_PEAK:K26·S15K27·S152","net":"V_PEAK","path":[[26,15],[27,15]],"t":"D1.K → kavşak","d":"K26·S15 → K27·S15 · 2 delik"},
+{"s":"n","id":"n:V_PEAK:K27·S13K27·S153","net":"V_PEAK","path":[[27,13],[27,14],[27,15]],"t":"R4.1 → kavşak","d":"K27·S13 → K27·S15 · 3 delik"},
+{"s":"n","id":"n:V_PEAK:K27·S15K28·S152","net":"V_PEAK","path":[[27,15],[28,15]],"t":"kavşak → C2.1","d":"K27·S15 → K28·S15 · 2 delik"},
+{"s":"n","id":"n:D1_A:K20·S14K22·S154","net":"D1_A","path":[[20,14],[20,15],[21,15],[22,15]],"t":"U1.8 → D1.A","d":"K20·S14 → K20·S15 → K22·S15 · 4 delik"},
+{"s":"n","id":"n:AD_OUT:K20·S5K23·S98","net":"AD_OUT","path":[[20,5],[21,5],[22,5],[22,6],[22,7],[22,8],[23,8],[23,9]],"t":"C1.+ → M1.OUT","d":"K20·S5 → K22·S5 → K22·S8 → K23·S8 → K23·S9 · 8 delik"},
+{"s":"n","id":"n:FSYNC:K25·S9K25·S124","net":"FSYNC","path":[[25,9],[25,10],[25,11],[25,12]],"t":"M1.FSYNC → T2 ucu","d":"K25·S9 → K25·S12 · 4 delik"},
+{"s":"n","id":"n:FSYNC:K33·S12K34·S122","net":"FSYNC","path":[[33,12],[34,12]],"t":"T2 ucu → X1.5","d":"K33·S12 → K34·S12 · 2 delik"},
+{"s":"n","id":"w:K25·S12K33·S12","net":"FSYNC","wire":"T2","t":"Köprü teli T2","d":"K25·S12 → K33·S12 · üstten izoleli tel, yaklaşık 28 mm kes"},
+{"s":"n","id":"n:SCLK:K26·S9K34·S1113","net":"SCLK","path":[[26,9],[26,10],[26,11],[26,12],[27,12],[28,12],[29,12],[29,11],[30,11],[31,11],[32,11],[33,11],[34,11]],"t":"M1.SCLK → X1.4","d":"K26·S9 → K26·S12 → K29·S12 → K29·S11 → K34·S11 · 13 delik"},
+{"s":"n","id":"n:SDATA:K27·S9K27·S102","net":"SDATA","path":[[27,9],[27,10]],"t":"M1.SDATA → T3 ucu","d":"K27·S9 → K27·S10 · 2 delik"},
+{"s":"n","id":"n:SDATA:K33·S10K34·S102","net":"SDATA","path":[[33,10],[34,10]],"t":"T3 ucu → X1.3","d":"K33·S10 → K34·S10 · 2 delik"},
+{"s":"n","id":"w:K27·S10K33·S10","net":"SDATA","wire":"T3","t":"Köprü teli T3","d":"K27·S10 → K33·S10 · üstten izoleli tel, yaklaşık 23 mm kes"},
+{"s":"n","id":"n:SDA:K28·S19K34·S1313","net":"SDA","path":[[28,19],[28,18],[28,17],[29,17],[30,17],[30,16],[31,16],[31,15],[31,14],[31,13],[32,13],[33,13],[34,13]],"t":"M2.SDA → X1.6","d":"K28·S19 → K28·S17 → K30·S17 → K30·S16 → K31·S16 → K31·S13 → K34·S13 · 13 delik"},
+{"s":"n","id":"n:SCL:K29·S19K34·S1411","net":"SCL","path":[[29,19],[29,18],[30,18],[31,18],[32,18],[32,17],[32,16],[32,15],[32,14],[33,14],[34,14]],"t":"M2.SCL → X1.7","d":"K29·S19 → K29·S18 → K32·S18 → K32·S14 → K34·S14 · 11 delik"},
+{"s":"m","id":"m:GND","net":"GND","t":"GND hattı","d":"Ötmeli: J1.2 – M1.AGND – M1.DGND – R1.2 – RV1.alt – R2.2 – J2.2 – R5.2 – C2.2 – C3.2 – C4.2 – M2.ADDR – M2.GND – X1.2 – X1.8. Ötmemeli (yan yana): +V, -V, 3V3, AD_OUT, FB, FSYNC, POT_ORTA, SCL, SCLK, SDA, SDATA, V_PEAK"},
+{"s":"m","id":"m:+V","net":"+V","t":"+V (+9/+12 V) hattı","d":"Ötmeli: U1.4 – J1.1 – C3.1. Ötmemeli (yan yana): BUF_IN, BUF_OUT, GND (C3 yüzünden ilk dokunuşta anlık bip normal, sürekli ötmemeli), POT_ORTA"},
+{"s":"m","id":"m:-V","net":"-V","t":"−V (−9/−12 V) hattı","d":"Ötmeli: U1.11 – J1.3 – C4.1. Ötmemeli (yan yana): ADC_BUF, BUF_IN, BUF_OUT, GND (C4 yüzünden anlık bip normal, sürekli ötmemeli), VOUT, V_HALF"},
+{"s":"m","id":"m:3V3","net":"3V3","t":"3V3 (3,3 V) hattı","d":"Ötmeli: M1.VCC – M2.VDD – X1.1. Ötmemeli (yan yana): GND, SCL"},
+{"s":"m","id":"m:BUF_OUT","net":"BUF_OUT","t":"BUF_OUT hattı","d":"Ötmeli: U1.1 – U1.2 – RV1.üst. Ötmemeli (yan yana): +V, -V, BUF_IN"},
+{"s":"m","id":"m:BUF_IN","net":"BUF_IN","t":"BUF_IN hattı","d":"Ötmeli: U1.3 – C1.- – R1.1. Ötmemeli (yan yana): +V, -V, AD_OUT, BUF_OUT"},
+{"s":"m","id":"m:POT_ORTA","net":"POT_ORTA","t":"POT_ORTA hattı","d":"Ötmeli: U1.5 – RV1.orta. Ötmemeli (yan yana): +V, FB, GND, VOUT"},
+{"s":"m","id":"m:FB","net":"FB","t":"FB hattı","d":"Ötmeli: U1.6 – R2.1 – R3.2. Ötmemeli (yan yana): GND, POT_ORTA, VOUT"},
+{"s":"m","id":"m:VOUT","net":"VOUT","t":"VOUT hattı","d":"Ötmeli: U1.7 – U1.10 – R3.1 – J2.1. Ötmemeli (yan yana): -V, FB, POT_ORTA, V_PEAK"},
+{"s":"m","id":"m:ADC_BUF","net":"ADC_BUF","t":"ADC_BUF hattı","d":"Ötmeli: U1.14 – U1.13 – R6.1. Ötmemeli (yan yana): -V, V_HALF (U1.14 ↔ M2.A0 arası R6 nedeniyle ~1 kΩ okunmalı)"},
+{"s":"m","id":"m:ADS_IN","net":"ADS_IN","t":"ADS_IN hattı","d":"Ötmeli: R6.2 – M2.A0. Ötmemeli: GND, ADC_BUF (R6 üzerinden ~1 kΩ okunmalı)"},
+{"s":"m","id":"m:V_HALF","net":"V_HALF","t":"V_HALF hattı","d":"Ötmeli: U1.12 – R4.2 – R5.1. Ötmemeli (yan yana): -V, ADC_BUF, V_PEAK"},
+{"s":"m","id":"m:V_PEAK","net":"V_PEAK","t":"V_PEAK hattı","d":"Ötmeli: U1.9 – D1.K – R4.1 – C2.1. Ötmemeli (yan yana): D1_A, GND, SCLK, VOUT, V_HALF"},
+{"s":"m","id":"m:D1_A","net":"D1_A","t":"D1_A hattı","d":"Ötmeli: U1.8 – D1.A. Ötmemeli (yan yana): V_PEAK"},
+{"s":"m","id":"m:AD_OUT","net":"AD_OUT","t":"AD_OUT hattı","d":"Ötmeli: M1.OUT – C1.+. Ötmemeli (yan yana): BUF_IN, GND"},
+{"s":"m","id":"m:FSYNC","net":"FSYNC","t":"FSYNC hattı","d":"Ötmeli: M1.FSYNC – X1.5. Ötmemeli (yan yana): GND, SCLK, SDA"},
+{"s":"m","id":"m:SCLK","net":"SCLK","t":"SCLK hattı","d":"Ötmeli: M1.SCLK – X1.4. Ötmemeli (yan yana): FSYNC, GND, SDATA, V_PEAK"},
+{"s":"m","id":"m:SDATA","net":"SDATA","t":"SDATA hattı","d":"Ötmeli: M1.SDATA – X1.3. Ötmemeli (yan yana): GND, SCLK"},
+{"s":"m","id":"m:SDA","net":"SDA","t":"SDA hattı","d":"Ötmeli: M2.SDA – X1.6. Ötmemeli (yan yana): FSYNC, GND, SCL"},
+{"s":"m","id":"m:SCL","net":"SCL","t":"SCL hattı","d":"Ötmeli: M2.SCL – X1.7. Ötmemeli (yan yana): 3V3, GND, SDA"},
+{"s":"e","id":"e:0","t":"Entegre ve modüller takılı DEĞİLKEN: +V ↔ GND, −V ↔ GND, +V ↔ −V, 3V3 ↔ GND, 3V3 ↔ +V, 3V3 ↔ −V sürekli ötmüyor","d":""},
+{"s":"e","id":"e:1","t":"Nucleo takılı değilken ±9/±12 V’ta X1’in bütün pinleri ≈ 0 V","d":""},
+{"s":"e","id":"e:2","t":"Akım sınırı 50–100 mA. Önce USB, sonra ±9/±12 V","d":""},
+{"s":"e","id":"e:3","t":"TL074 pin 4 = +9/+12 V, pin 11 = −9/−12 V","d":""},
+{"s":"e","id":"e:4","t":"Çıkış kapalıyken TL074 pin 1 ve 7 ≈ 0 V","d":""},
+{"s":"e","id":"e:5","t":"1 kHz sinüste AD9833 OUT ≈ 0,6 Vpp","d":""},
+{"s":"e","id":"e:6","t":"Pot açıldıkça VOUT 0 – 6,6 Vpp arası artıyor ve arayüzde Vpp / Vpeak canlı okunuyor","d":""},
+{"s":"e","id":"e:7","t":"ADS1115 A0 her zaman 3,3 V’un altında. Kare dalgaya geçmeden önce potu %30’un altına kıs","d":""},
+{"s":"k","id":"k:J1-10","pin":"J1-1","t":"J1-1 → Kaynak +9 V veya +12 V","d":""},
+{"s":"k","id":"k:J1-21","pin":"J1-2","t":"J1-2 → Kaynak 0 V (GND)","d":""},
+{"s":"k","id":"k:J1-32","pin":"J1-3","t":"J1-3 → Kaynak −9 V veya −12 V","d":""},
+{"s":"k","id":"k:X1-13","pin":"X1-1","t":"X1-1 → Nucleo 3V3","d":""},
+{"s":"k","id":"k:X1-24","pin":"X1-2","t":"X1-2 → Nucleo GND","d":""},
+{"s":"k","id":"k:X1-35","pin":"X1-3","t":"X1-3 → Nucleo D11 (SDATA)","d":""},
+{"s":"k","id":"k:X1-46","pin":"X1-4","t":"X1-4 → Nucleo D13 (SCLK)","d":""},
+{"s":"k","id":"k:X1-57","pin":"X1-5","t":"X1-5 → Nucleo A2 (FSYNC)","d":""},
+{"s":"k","id":"k:X1-68","pin":"X1-6","t":"X1-6 → Nucleo D14 (SDA)","d":""},
+{"s":"k","id":"k:X1-79","pin":"X1-7","t":"X1-7 → Nucleo D15 (SCL)","d":""},
+{"s":"k","id":"k:X1-810","pin":"X1-8","t":"X1-8 → Nucleo ikinci GND","d":""},
+{"s":"k","id":"k:J2-111","pin":"J2-1","t":"J2-1 → VOUT: osiloskop probu veya test devresi","d":""},
+{"s":"k","id":"k:J2-212","pin":"J2-2","t":"J2-2 → GND","d":""}
+]}];
+const SEC={p:'Parçalar',n:'Yollar',m:'Ölçüm',e:'İlk enerji',k:'Kablolar'},SS='pnmek'.split('');
+const KEY='pertinaks-jen-v2',$=q=>document.querySelector(q),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let mem={};try{mem=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let cur=B.find(b=>b.id==mem.tab)||B[0],sec='p',sel=null,netSel=null,view='auto',zoom=mem.zoom||1,hide=false,resetArm=0;
+const done=()=>mem[cur.id]||(mem[cur.id]={}),save=()=>{mem.tab=cur.id;mem.zoom=zoom;try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
+const U=16,M=26;
+function draw(b,bot){
+ const X=k=>M+((bot?b.W+1-k:k)-1)*U+8,Y=s=>M+(s-1)*U+8,w=b.W*U+2*M,h=b.H*U+2*M,id='h'+b.id+(bot?1:0);
+ let o=`<svg data-bot="${bot?1:0}" viewBox="0 0 ${w} ${h}" width="${w*zoom}" height="${h*zoom}" role="img" aria-label="${esc(b.name)} ${bot?'alttan':'üstten'} görünüm"><defs><pattern id="${id}" x="${M}" y="${M}" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="3.1" fill="#c8a067" stroke="#8a6232" stroke-width=".9"/><circle cx="8" cy="8" r="1.1" fill="#4a3014"/></pattern></defs><rect x="${M-6}" y="${M-6}" width="${b.W*U+12}" height="${b.H*U+12}" rx="6" fill="#dcbb86" stroke="#8a6232"/><rect x="${M}" y="${M}" width="${b.W*U}" height="${b.H*U}" fill="url(#${id})"/>`;
+ for(let k=1;k<=b.W;k++)if(k%5==0||k==1)for(const y of[14,h-6])o+=`<text x="${X(k)}" y="${y}" font-size="10" text-anchor="middle" fill="#444">${k}</text>`;
+ for(let s=1;s<=b.H;s++)if(s%5==0||s==1)for(const x of[10,w-10])o+=`<text x="${x}" y="${Y(s)+3.5}" font-size="10" text-anchor="middle" fill="#444">${s}</text>`;
+ const tr=()=>{o+=`<g class="${bot?'':'ghost'}">`;for(const[n,a,c]of b.traces)o+=`<line class="tr" data-net="${n}" data-e="${a}|${c}" x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(c[0])}" y2="${Y(c[1])}" stroke="${b.col[n]}"/>`;o+='</g>'};
+ tr();
+ let lab='';
+ for(const p of b.parts){
+  let[k0,s0,k1,s1]=p.body,x0=Math.min(X(k0),X(k1)),x1=Math.max(X(k0),X(k1)),y0=Y(s0),y1=Y(s1),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const ps=p.pins.map(q=>[X(q[2][0]),Y(q[2][1])]);o+=`<g class="pt" data-ref="${p.ref}">`;
+  if(bot)o+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="3" fill="none" stroke="#7a6a50" stroke-width=".9" stroke-dasharray="3 3"/>`;
+  else{
+   const box=(f,s,r=3,op=1)=>o+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="${r}" fill="${f}" fill-opacity="${op}" stroke="${s}"/>`;
+   if(p.kind=='res'||p.kind=='dio'){const[a,c]=ps,hz=Math.abs(a[0]-c[0])>Math.abs(a[1]-c[1]),L=Math.hypot(a[0]-c[0],a[1]-c[1]),g=Math.max(5,(L-34)/2+3),d=p.kind=='dio';
+    o+=`<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="#8d8d8d" stroke-width="1.8"/>`;
+    const bx=Math.min(a[0],c[0]),by=Math.min(a[1],c[1]);o+=hz?`<rect x="${bx+g}" y="${by-5}" width="${L-2*g}" height="10" rx="4" fill="${d?'#ffb4a2':'#9cc9e8'}" stroke="#444"/>`:`<rect x="${bx-5}" y="${by+g}" width="10" height="${L-2*g}" rx="4" fill="${d?'#ffb4a2':'#9cc9e8'}" stroke="#444"/>`;
+    if(d){const K=ps[p.pins.findIndex(q=>q[0]=='K')],A=ps[p.pins.findIndex(q=>q[0]=='A')],u=[(A[0]-K[0])/L,(A[1]-K[1])/L],q=[K[0]+u[0]*(g+4),K[1]+u[1]*(g+4)];o+=`<line x1="${q[0]-u[1]*5}" y1="${q[1]-u[0]*5}" x2="${q[0]+u[1]*5}" y2="${q[1]+u[0]*5}" stroke="#111" stroke-width="3.4"/>`}}
+   else if(p.kind=='cap')box('#f4a261','#7a4a1a',6);
+   else if(p.kind=='elec'){o+=`<circle cx="${cx}" cy="${cy}" r="16" fill="#24476b" stroke="#0e2238"/>`;const q=ps[p.pins.findIndex(q=>q[0]=='+')];lab+=`<text x="${q[0]+(q[0]<=cx?-11:11)}" y="${q[1]+(q[1]<cy-2?-5:4)}" font-size="13" font-weight="700" text-anchor="middle" fill="#ffd6d6" stroke="#b00000" stroke-width="2.4" paint-order="stroke">+</text>`}
+   else if(p.kind=='dip'){box('#2b2b2b','#000',2);o+=`<path d="M${cx-5},${y0} a5,5 0 0 0 10,0" fill="#888"/>`}
+   else if(p.kind=='term')box('#2a9d8f','#145a52',2);
+   else if(p.kind=='mod')box('#3f6fb5','#1d3a66',4,.28);
+   else if(p.kind=='pot')box('#7d8790','#3c4248',6,.75);
+   else box('#262626','#000',2)}
+  p.pins.forEach((q,i)=>{const n=q[1],f=i==0&&p.pins.length>2;if(f)o+=`<rect x="${ps[i][0]-6}" y="${ps[i][1]-6}" width="12" height="12" fill="none" stroke="#ffb703" stroke-width="2"/>`;
+   o+=`<circle class="pad" data-net="${n}" data-pin="${p.ref}-${q[0]}" cx="${ps[i][0]}" cy="${ps[i][1]}" r="3.9" fill="#e4e4e4" stroke="${b.col[n]||'#777'}" stroke-width="2"><title>${p.ref} ${q[0]} → ${n=='NC'?'boş':esc(b.lbl[n])}</title></circle>`});
+  o+='</g>';
+  const T=(x,y,t,a='middle',f=9,c='#111',e='')=>lab+=`<text data-lr="${p.ref}" x="${x}" y="${y}" font-size="${f}" font-weight="600" text-anchor="${a}" fill="${c}" ${c=='#fff'?'':'stroke="#f0dcb8" stroke-width="2.6" paint-order="stroke"'} ${e}>${esc(t)}</text>`;
+  const hz=ps.length==2&&Math.abs(ps[0][0]-ps[1][0])>Math.abs(ps[0][1]-ps[1][1]);
+  if(bot){T(cx,cy+3,p.ref);}
+  else if(p.kind=='dip'){T(cx,cy,p.ref,'middle',12,'#fff');T(cx,cy+11,p.val,'middle',8,'#fff')}
+  else if(p.kind=='res'||p.kind=='dio'){if(hz)T(cx,cy+3,p.ref+' '+p.val,'middle',8);else{T(cx,cy+3,p.ref+' '+p.val,'middle',8,'#111',`transform="rotate(-90 ${cx} ${cy})"`)}}
+  else if(p.kind=='elec'&&!hz){T(x1+3,cy-1,p.ref,'start',9);T(x1+3,cy+9,p.val.split(' 2')[0],'start',7.5)}
+  else if(p.kind=='elec'){T(cx,cy-4,p.ref,'middle',9,'#fff');T(cx,cy+11,p.val.split(' 2')[0],'middle',7,'#fff')}
+  else if(p.kind=='cap')T(x1>x0+20&&hz?cx:x1+3,hz?y0-2:cy+3,p.ref+' '+p.val,hz?'middle':'start',8);
+  else if(p.kind=='mod'){T(cx,p.pins[0][2][1]-s0>3?y0+34:y1-24,p.ref+' '+p.val,'middle',11,'#0d2748')
+   p.pins.forEach((q,i)=>{const up=p.pins[0][2][1]-s0>3,y=ps[i][1]+(up?-8:8);T(ps[i][0]+3,y,q[0],up?'start':'end',8,'#0d2748',`transform="rotate(-90 ${ps[i][0]+3} ${y})"`)})}
+  else if(p.kind=='pot'){T(cx-8,cy-6,p.ref,'middle',12,'#fff');T(cx-8,cy+8,p.val,'middle',9,'#fff');p.pins.forEach((q,i)=>T(ps[i][0]+(bot?0:-8),ps[i][1]+3,q[0],'end',8,'#fff'))}
+  else if(p.kind=='hdr'||p.kind=='idc'){T(cx,y0-4,p.ref,'middle',10);const NL={'SDATA':'D11','SCLK':'D13','FSYNC':'A2','SDA':'D14','SCL':'D15'};if(p.kind=='hdr')p.pins.forEach((q,i)=>T(ps[i][0]-8,ps[i][1]+3,NL[q[1]]||q[1],'end',7.5))}
+  else if(p.kind=='jp'){T(cx,y1+10,p.ref+' '+p.val,'middle',8)}
+  else{const v=ps[0][0]==ps[1][0];T(cx,v?y0-3:y1+9,p.ref+' '+p.val,'middle',8.5);if(!v)p.pins.forEach((q,i)=>T(ps[i][0],ps[i][1]-7,({'+V':'+V','-V':'−V','GND':'GND'})[q[1]]||q[0],'middle',8,'#fff'));else p.pins.forEach((q,i)=>T(ps[i][0]+7,ps[i][1]+3,q[0],'start',9,'#fff'))}
+ }
+ for(const w of b.wires){const x=X(w.a[0]),y=Y(w.a[1]),u=X(w.b[0]),v=Y(w.b[1]),hz=y==v,q=Math.min(14,4+Math.hypot(u-x,v-y)*.05),c=hz?[(x+u)/2,y-q*1.6]:[x+q*1.6,(y+v)/2],d=`M${x},${y} Q${c} ${u},${v}`,tx=(x+u)/2+(hz?0:q*.8+0),ty=(y+v)/2-(hz?q*.8:0);
+  if(bot)o+=`<g class="wg" data-w="${w.t}" data-net="${w.n}"><circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="${b.col[w.n]}" stroke-width="2.4"/><circle cx="${u}" cy="${v}" r="5" fill="#fff" stroke="${b.col[w.n]}" stroke-width="2.4"/><text x="${x}" y="${y-7}" font-size="8" font-weight="700" text-anchor="middle">${w.t}</text><text x="${u}" y="${v-7}" font-size="8" font-weight="700" text-anchor="middle">${w.t}</text></g>`;
+  else o+=`<g class="wg" data-w="${w.t}" data-net="${w.n}"><path class="wo" d="${d}"/><path class="wi" d="${d}" stroke="${b.col[w.n]}"/><circle cx="${x}" cy="${y}" r="4" fill="${b.col[w.n]}" stroke="#fff"/><circle cx="${u}" cy="${v}" r="4" fill="${b.col[w.n]}" stroke="#fff"/><rect x="${tx-9}" y="${ty-6}" width="18" height="12" rx="3" fill="#fff" stroke="${b.col[w.n]}"/><text x="${tx}" y="${ty+3.4}" font-size="9" font-weight="700" text-anchor="middle">${w.t}</text></g>`}
+ return o+lab+'<g class="mk"></g></svg>';
+}
+function want(){if(view!='auto')return view;const s=sel;if(!s)return netSel?'alt':'ust';return s.s=='n'&&!s.wire||s.s=='m'?'alt':'ust'}
+function render(){
+ $('#tabs').innerHTML=B.map(b=>`<button role="tab" aria-selected="${b==cur}" data-t="${b.id}">${b.name}</button>`).join('');
+ $('#about').innerHTML=`${esc(cur.about)} <b>Plaket: en az ${cur.cm} (${cur.W} × ${cur.H} delik), ${cur.parts.length} parça, ${cur.wires.length} köprü teli.</b>`;
+ $('#notes').innerHTML=['<b>Üstten görünüm</b> parça tarafıdır. <b>Alttan görünüm</b> lehim tarafıdır ve aynalıdır: kartı sağa-sola çevirince göreceğin hali. K = kolon, S = satır.','Sıra: parçalar → yollar → ölçüm → ilk enerji → kablolar. Bir satıra tıklayınca karttaki yeri parlar, kutuyu işaretleyince kaydedilir.','Entegreleri ve modülleri ölçüm bölümü bitmeden sokete takma.'].concat(cur.notes.map(esc)).map(x=>`<li>${x}</li>`).join('');
+ board();list()}
+let shown='';
+function board(){
+ const w=want(),k=cur.id+w+zoom;
+ $('#bar').innerHTML=[['auto','Otomatik'],['ust','Üst'],['alt','Alt (lehim)'],['iki','İkisi']].map(([v,t])=>`<button data-v="${v}" aria-pressed="${view==v}">${t}</button>`).join('')+'<span class="sp"></span><button data-z="-1" aria-label="Küçült">−</button><button data-z="0">Sığdır</button><button data-z="1" aria-label="Büyüt">+</button><button data-c="1">Tümünü göster</button>';
+ if(k!=shown){shown=k;$('#views').innerHTML=(w!='alt'?`<figure><figcaption>Üstten görünüm (parça tarafı). Soluk çizgiler alttaki lehim yollarıdır.</figcaption>${draw(cur,0)}</figure>`:'')+(w!='ust'?`<figure><figcaption>Alttan görünüm (lehim tarafı, aynalı). Beyaz halkalar köprü teli uçlarıdır.</figcaption>${draw(cur,1)}</figure>`:'')}
+ mark()}
+function mark(){
+ const s=sel,n=netSel||(s&&s.net),d=done();
+ const es=s&&s.path?new Set(s.path.slice(1).flatMap((h,i)=>[s.path[i]+'|'+h,h+'|'+s.path[i]])):null,pin=s&&s.pin;
+ document.querySelectorAll('#views svg').forEach(v=>{
+  const any=n||s&&(s.ref||pin),bot=v.dataset.bot=='1',X=k=>M+((bot?cur.W+1-k:k)-1)*U+8,Y=q=>M+(q-1)*U+8;
+  v.querySelectorAll('.tr').forEach(e=>{const on=!any||(es?es.has(e.dataset.e):n&&!s?.wire&&e.dataset.net==n);e.classList.toggle('dim',!on&&!(es&&e.dataset.net==n));e.style.strokeWidth=es&&on?7:'';e.style.opacity=es&&!on&&e.dataset.net==n?.4:any&&on?1:''});
+  v.querySelectorAll('.wg').forEach(e=>e.classList.toggle('dim',!!any&&!(s&&s.wire?e.dataset.w==s.wire:n&&e.dataset.net==n)));
+  v.querySelectorAll('.pt').forEach(e=>{const on=!any||s&&s.ref==e.dataset.ref||pin&&pin.split('-')[0]==e.dataset.ref;e.style.opacity=on?'':.5});
+  v.querySelectorAll('.pad').forEach(e=>{const on=n?e.dataset.net==n:pin?e.dataset.pin==pin:s&&s.ref?e.parentNode.dataset.ref==s.ref:false;e.setAttribute('r',on?5.4:3.9);e.setAttribute('fill',on?'#ffe066':'#e4e4e4')});
+  let m='';const ring=(h,t,c)=>m+=`<circle cx="${X(h[0])}" cy="${Y(h[1])}" r="10" fill="none" stroke="${c}" stroke-width="3"/><text x="${X(h[0])}" y="${Y(h[1])-13}" font-size="10" font-weight="700" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">${t}</text>`,hx=h=>`K${h[0]}·S${h[1]}`;
+  if(s&&s.path){const a=s.path[0],z=s.path[s.path.length-1];ring(a,hx(a),'#0b6b4f');ring(z,hx(z),'#d1495b')}
+  if(s&&s.wire){const w=cur.wires.find(w=>w.t==s.wire);ring(w.a,hx(w.a),'#0b6b4f');ring(w.b,hx(w.b),'#d1495b')}
+  if(s&&(s.ref||pin))for(const p of cur.parts)for(const q of p.pins)if(s.ref==p.ref&&p.pins.length<4||pin==p.ref+'-'+q[0])ring(q[2],p.pins.length<4||pin?q[0]:'','#d1495b');
+  v.querySelector('.mk').innerHTML=m});
+ $('#now').innerHTML=s?`<b>${esc(s.t)}</b><span>${s.net?esc(cur.lbl[s.net])+(cur.desc[s.net]?' ('+esc(cur.desc[s.net])+')':'')+' · ':''}${esc(s.d||SEC[s.s])}</span>`:n?`<b>${esc(cur.lbl[n])} hattı</b><span>${esc(cur.desc[n]||'')} Yolun tamamı gösteriliyor.</span>`:'<b>Bütün kart</b><span>Sağdan bir adım seç ya da karttaki bir yola tıkla.</span>'}
+function list(){
+ const d=done(),all=cur.steps,ok=all.filter(s=>d[s.id]).length;
+ $('#ptxt').innerHTML=`<b>${ok} / ${all.length}</b> adım bitti`;$('#pbar').style.width=100*ok/all.length+'%';
+ $('#secs').innerHTML=SS.map(k=>{const a=all.filter(s=>s.s==k);return`<button data-s="${k}" aria-pressed="${k==sec}">${SEC[k]}<small>${a.filter(s=>d[s.id]).length}/${a.length}</small></button>`}).join('');
+ let g='',o='';for(const s of all){if(s.s!=sec||hide&&d[s.id]&&s!=sel)continue;
+  if(sec=='n'&&s.net!=g){g=s.net;const a=all.filter(q=>q.s=='n'&&q.net==g);o+=`<div class="grp" data-n="${g}"><i style="background:${cur.col[g]}"></i>${esc(cur.lbl[g])}<em>${esc(cur.desc[g])}</em>${a.filter(q=>d[q.id]).length}/${a.length}</div>`}
+  o+=`<div class="st${d[s.id]?' ok':''}${s==sel?' sel':''}" data-i="${all.indexOf(s)}"><input type="checkbox" ${d[s.id]?'checked':''} aria-label="${esc(s.t)}"><div><b>${esc(s.t)}</b>${s.d?`<small>${esc(s.d)}</small>`:''}</div></div>`}
+ const L=$('#list');L.innerHTML=o||'<p style="padding:12px">Bu bölümde kalan adım yok.</p>';
+}
+function pick(s,scroll){sel=s;netSel=null;if(s)sec=s.s;board();list();if(scroll){const e=$('.st.sel');if(e)$('#list').scrollTop=e.offsetTop-$('#list').offsetTop-120}
+ const m=document.querySelector('#views .mk circle'),v=$('#views');if(m&&zoom>.99){const r=m.getBoundingClientRect(),q=v.getBoundingClientRect();if(r.top<q.top+30||r.bottom>q.bottom-30)v.scrollTop+=r.top-q.top-q.height/2;if(r.left<q.left+30||r.right>q.right-30)v.scrollLeft+=r.left-q.left-q.width/2}}
+function fit(){const v=$('#views');zoom=Math.max(.5,Math.min(2,(v.clientWidth-20)/(cur.W*U+2*M)))}
+document.addEventListener('click',e=>{const t=e.target,b=t.closest('button');
+ if(b){const D=b.dataset;
+  if(D.t){cur=B.find(x=>x.id==D.t);sel=netSel=null;sec='p';fit();save();render()}
+  else if(D.v){view=D.v;board()}
+  else if(D.z!=null){D.z=='0'?fit():zoom=Math.max(.5,Math.min(3,zoom*(D.z>0?1.2:1/1.2)));save();board()}
+  else if(D.c){sel=netSel=null;board();list()}
+  else if(D.s){sec=D.s;sel=netSel=null;board();list();$('#list').scrollTop=0}
+  else if(b.id=='next'){const a=cur.steps,d=done();if(sel){d[sel.id]=1;save()}const i=sel?a.indexOf(sel)+1:a.findIndex(s=>s.s==sec),r=a.slice(i).concat(a.slice(0,i)).find(s=>!d[s.id]);pick(r||null,1)}
+  else if(b.id=='prev'){const a=cur.steps,i=sel?a.indexOf(sel)-1:-1;if(i>=0)pick(a[i],1)}
+  else if(b.id=='reset'){
+    if(!resetArm){resetArm=setTimeout(()=>{resetArm=0;b.textContent='Bu kartı sıfırla';b.classList.remove('armed')},3500);b.textContent='Emin misin? Tekrar bas';b.classList.add('armed')}
+    else{clearTimeout(resetArm);resetArm=0;b.textContent='Bu kartı sıfırla';b.classList.remove('armed');mem[cur.id]={};save();list()}
+  }
+  return}
+ const st=t.closest('.st');if(st){const s=cur.steps[+st.dataset.i];if(t.tagName=='INPUT'){const d=done();t.checked?d[s.id]=1:delete d[s.id];save();list()}else pick(s);return}
+ const g=t.closest('.grp')||t.closest('#views .tr,#views .pad,#views .wg');if(g){const n=g.dataset.n||g.dataset.net;if(n&&n!='NC'){sel=null;netSel=n;board();list()}}
+});
+$('#hide').onchange=e=>{hide=e.target.checked;list()};
+fit();render();
+</script></body></html>
